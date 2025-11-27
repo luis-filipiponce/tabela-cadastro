@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cadastro de Funcionários</title>
+
+    <!-- Bootstrap 5 CSS (CDN) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+    <style>
+      body { padding: 1.5rem; }
+      .table-actions button { margin-right: .25rem; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Cadastro de Funcionários</h1>
+        <div>
+          <button class="btn btn-primary me-2" id="btnAdd">Adicionar Funcionário</button>
+          <button class="btn btn-outline-secondary" id="btnExport">Exportar CSV</button>
+        </div>
+      </header>
+
+      <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle" id="employeesTable">
+          <thead class="table-dark">
+            <tr>
+              <th>Nome</th>
+              <th>Endereço</th>
+              <th>Telefone</th>
+              <th>Função</th>
+              <th>Data de Contratação</th>
+              <th class="text-center">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- linhas serão geradas dinamicamente -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Modal de formulário -->
+      <div class="modal fade" id="employeeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+          <div class="modal-content">
+            <form id="employeeForm" novalidate>
+              <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Adicionar Funcionário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+              </div>
+              <div class="modal-body">
+                <input type="hidden" id="employeeIndex" />
+
+                <div class="mb-3">
+                  <label for="name" class="form-label">Nome</label>
+                  <input type="text" class="form-control" id="name" required maxlength="120" />
+                  <div class="invalid-feedback">Por favor, informe o nome.</div>
+                </div>
+
+                <div class="mb-3">
+                  <label for="address" class="form-label">Endereço</label>
+                  <input type="text" class="form-control" id="address" maxlength="200" />
+                </div>
+
+                <div class="row">
+                  <div class="col-md-6 mb-3">
+                    <label for="phone" class="form-label">Telefone</label>
+                    <input type="tel" class="form-control" id="phone" placeholder="(99) 99999-9999" pattern="^\(?\d{2}\)?\s?\d{4,5}-?\d{4}$" />
+                    <div class="invalid-feedback">Telefone com formato inválido.</div>
+                  </div>
+
+                  <div class="col-md-6 mb-3">
+                    <label for="role" class="form-label">Função</label>
+                    <input type="text" class="form-control" id="role" required maxlength="80" />
+                    <div class="invalid-feedback">Por favor, informe a função.</div>
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label for="hireDate" class="form-label">Data de Contratação</label>
+                  <input type="date" class="form-control" id="hireDate" required />
+                  <div class="invalid-feedback">Informe a data de contratação.</div>
+                </div>
+
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Bootstrap 5 Bundle (JS + Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+      // Repositório local de funcionários (usa localStorage)
+      const STORAGE_KEY = 'employees_v1';
+
+      let employees = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+      const tableBody = document.querySelector('#employeesTable tbody');
+      const employeeModalEl = document.getElementById('employeeModal');
+      const employeeModal = new bootstrap.Modal(employeeModalEl);
+
+      const form = document.getElementById('employeeForm');
+      const modalTitle = document.getElementById('modalTitle');
+
+      function renderTable() {
+        tableBody.innerHTML = '';
+        if (employees.length === 0) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td colspan="6" class="text-center">Nenhum funcionário cadastrado.</td>';
+          tableBody.appendChild(tr);
+          return;
+        }
+
+        employees.forEach((emp, idx) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${escapeHtml(emp.name)}</td>
+            <td>${escapeHtml(emp.address || '')}</td>
+            <td>${escapeHtml(emp.phone || '')}</td>
+            <td>${escapeHtml(emp.role)}</td>
+            <td>${emp.hireDate ? new Date(emp.hireDate).toLocaleDateString('pt-BR') : ''}</td>
+            <td class="text-center table-actions">
+              <button class="btn btn-sm btn-outline-primary" data-action="edit" data-index="${idx}">Editar</button>
+              <button class="btn btn-sm btn-outline-danger" data-action="delete" data-index="${idx}">Excluir</button>
+            </td>
+          `;
+          tableBody.appendChild(tr);
+        });
+      }
+
+      function escapeHtml(text) {
+        if (!text) return '';
+        return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      }
+
+      function saveToStorage() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(employees));
+      }
+
+      // Abrir modal para adicionar
+      document.getElementById('btnAdd').addEventListener('click', () => {
+        form.reset();
+        form.classList.remove('was-validated');
+        document.getElementById('employeeIndex').value = '';
+        modalTitle.textContent = 'Adicionar Funcionário';
+        employeeModal.show();
+      });
+
+      // Manipular ações de editar/excluir
+      tableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const idx = Number(btn.dataset.index);
+
+        if (action === 'edit') {
+          const emp = employees[idx];
+          document.getElementById('employeeIndex').value = idx;
+          document.getElementById('name').value = emp.name;
+          document.getElementById('address').value = emp.address || '';
+          document.getElementById('phone').value = emp.phone || '';
+          document.getElementById('role').value = emp.role;
+          document.getElementById('hireDate').value = emp.hireDate || '';
+          modalTitle.textContent = 'Editar Funcionário';
+          form.classList.remove('was-validated');
+          employeeModal.show();
+        }
+
+        if (action === 'delete') {
+          if (confirm('Confirma exclusão deste funcionário?')) {
+            employees.splice(idx, 1);
+            saveToStorage();
+            renderTable();
+          }
+        }
+      });
+
+      // Submeter formulário: adicionar ou editar
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        form.classList.add('was-validated');
+
+        if (!form.checkValidity()) return;
+
+        const idx = document.getElementById('employeeIndex').value;
+        const newEmp = {
+          name: document.getElementById('name').value.trim(),
+          address: document.getElementById('address').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          role: document.getElementById('role').value.trim(),
+          hireDate: document.getElementById('hireDate').value
+        };
+
+        if (idx === '') {
+          employees.push(newEmp);
+        } else {
+          employees[Number(idx)] = newEmp;
+        }
+
+        saveToStorage();
+        renderTable();
+        employeeModal.hide();
+      });
+
+      // Exportar CSV
+      document.getElementById('btnExport').addEventListener('click', () => {
+        if (employees.length === 0) { alert('Nenhum funcionário para exportar.'); return; }
+        const header = ['Nome','Endereço','Telefone','Função','Data de Contratação'];
+        const rows = employees.map(e => [e.name, e.address || '', e.phone || '', e.role, e.hireDate || '']);
+        const csv = [header, ...rows].map(r => r.map(cell => '"' + String(cell).replace(/"/g,'""') + '"').join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'funcionarios.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // Inicialização com alguns dados de exemplo (apenas se estiver vazio)
+      if (employees.length === 0) {
+        employees = [
+          { name: 'Ana Silva', address: 'Av. Brasil, 1000', phone: '(11) 98765-4321', role: 'Analista', hireDate: '2022-03-01' },
+          { name: 'Carlos Pereira', address: 'Rua das Flores, 50', phone: '(21) 98888-7777', role: 'Desenvolvedor', hireDate: '2023-07-15' }
+        ];
+        saveToStorage();
+      }
+
+      renderTable();
+
+    </script>
+  </body>
+</html>
